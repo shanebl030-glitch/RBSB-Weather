@@ -1,4 +1,4 @@
-# RBSB-Weather 2.5.1
+# RBSB-Weather 2.5.2
 
 <img src="packaging/icons/rbsb-weather-256.png" alt="RBSB-Weather icon" width="128">
 
@@ -44,11 +44,13 @@ RBSB-Weather is free and stays free. The same link is in the app under
 * Search for any city or town worldwide; save up to 50 locations and reorder them.
 * Current conditions: temperature, feels-like, humidity, wind and direction,
   gusts, pressure, cloud cover, precipitation, UV index, and sunrise/sunset.
-* An animated, realistic sky: the sky colour follows the local time of day,
-  the sun and moon rise at the bottom left, arc across the sky and set at
-  the bottom right at their real times, the moon shows its real phase (and is
-  visible by day whenever it's really up), clouds drift
-  with the wind, and there's rain, snow, fog and lightning.
+* An animated, realistic sky: the sky colour follows the Sun, the sun and
+  moon are where they really are in that place's sky (looking towards the
+  equator, the whole horizon across the card: they rise on the right in the
+  Southern Hemisphere and on the left in the Northern), the moon shows its
+  real phase lit on its real side (and is visible by day whenever it's really
+  up), clouds drift with the wind, and there's rain, snow, fog and lightning.
+  How it's drawn: [docs/SKY_PROJECTION.md](docs/SKY_PROJECTION.md).
 * A mini forecast of 1–7 days, with animated icons, high/low and rain chance,
   in the bottom-right of the animated sky. It adapts to the space and stays
   put, with the setting sun or moon passing behind it.
@@ -192,7 +194,7 @@ the Wind tab shows a real NOAA GFS forecast saved for the tests.
 *The same on Earth Flat, with the card for a large undersea quake.*
 
 ```bash
-sudo apt install ./rbsb-weather_2.5.1_all.deb
+sudo apt install ./rbsb-weather_2.5.2_all.deb
 ```
 
 `apt` pulls in `python3-pyqt6` automatically. Launch **RBSB-Weather** from the

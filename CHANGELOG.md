@@ -4,6 +4,65 @@ Created By Shane BlackbuRn
 
 Entries before 2.0.0 use the app's old name, WeatherDesk, as they were written.
 
+## 2.5.2 – in development (branch `claude/astro-sky-2.5.2`, not released)
+
+The Sun and Moon where they really are. Shane found (30 Nov 2026, on his phone) that the
+Sun and Moon looked astronomically wrong in every RBSB-Weather: in New Zealand the Sun
+rose on the left and the Moon's lit side pointed the wrong way. The desktop had the same
+fault: both followed one fixed arc from the bottom-left to the bottom-right everywhere,
+which is a mirror image south of the equator. Investigation and proposal approved by
+Shane on 2 Dec 2026, to be fixed on Android 0.7.3 first, then the Galaxy Watch, then the
+desktop. The same method and the same reference tests are used in all three.
+
+### Fixed
+- **The Sun and Moon are placed from their real direction and height** in the place's
+  sky (`sky_positions.py`, `sky_projection.py`, `docs/SKY_PROJECTION.md`):
+  - the view looks towards the equator (north from the Southern Hemisphere, south from
+    the Northern), with the whole horizon across the card;
+  - so they rise on the right in New Zealand and Australia and on the left in the
+    Northern Hemisphere, and climb as high as they really do (seasons included);
+  - near the poles: the midnight Sun circles low, and in polar winter the sky shows only
+    twilight at midday;
+  - **Wrap:** where the view's two ends meet (behind you), a body is drawn at both ends
+    while its disc overlaps that seam, the copy fading in, so it slides off one side and
+    onto the other with no jump.
+- **The Moon's lit side is where it really is** in that sky: its bright limb and
+  parallactic angle, carried through the same projection, turn the NASA-textured Moon
+  picture (the textures and look are unchanged). The simple drawn Moon (when the
+  textures aren't available) is turned the same way.
+- **The Moon as seen from the ground:** its position includes its parallax (up to about
+  1 degree), so it rises and sets when it really does.
+- **Day, dusk and night come from the Sun's real height**, not from the forecast's
+  sunrise and sunset times, so they're right at every moment, including polar days and
+  nights and forecast playback.
+- **Clouds, rain, snow and fog move the right way on screen:** east is on the right
+  looking north and on the left looking south. Before, east was always on the right, so
+  in the Northern Hemisphere the wind looked reversed against the sky.
+- **Forecast playback** shows the Sun and Moon for exactly the moment shown (checked at
+  0, 3, 9 and 20 hours ahead).
+
+### Changed
+- The Sun and Moon are worked out at most once a second from the scene's clock (about
+  0.1 ms); they glide in sub-pixel steps.
+- Removed: the fixed arc (`arc_point`) and the rise/set-based progress in the scene.
+  `moon.moon_pass` and the Moon tab are unchanged.
+
+### Tested
+- Shared reference `tests/data/sky_reference.json` (PyEphem 4.2.1, cross-checked with
+  Astropy 8.0.3; SHA-256 `1abc7060…8041`, the same file as Android and the Watch):
+  2520 moments at 7 places (Auckland, East Tāmaki, Sydney, London, New York, Singapore,
+  Tromsø) on 5 dates. Worst differences: Sun altitude 0.010°, azimuth 0.008°; Moon
+  altitude 0.0027°, azimuth 0.0025°; illumination 0.0001; bright limb 0.010°; parallactic
+  angle 0.015°. 2553 placements and 1137 Moon turns match to 0.00005 px / 0.00005°.
+- The Moon's lit side measured from the pixels of the real Moon picture at 56 moments:
+  worst 4.0°.
+- New `tests/test_sky_projection.py`; `test_arc.py`, `test_scene.py`, `test_playback.py`,
+  `test_forecast_strip.py`, `test_wind_clouds.py` and `test_moon.py` updated for the new
+  placement.
+- Before/after pictures of 50 fixed moments: `tools/astro/sky_moment_pictures.py`.
+
+Created By Shane BlackbuRn
+
 ## 2.5.1 – 2026-11-22 (released as v2.5.1)
 
 Requested by Shane: "use the images attached for icon on RBSB-Weather Desktop and Android".

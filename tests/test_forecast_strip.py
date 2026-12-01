@@ -19,9 +19,12 @@ from test_gui import GuiCase
 
 from rbsb_weather import forecast_strip as FS
 from rbsb_weather import scene as sc
+from rbsb_weather import sky_projection as SP
 
 REPORT: list[str] = []
 TODAY = dt.date(2026, 11, 16)                 # a Monday
+# 2 Dec 2026 05:00 NZDT: the start of a day's sweep of the real Sun and Moon over Auckland
+SWEEP_T0 = dt.datetime(2026, 12, 1, 16, 0, tzinfo=dt.timezone.utc).timestamp()
 
 
 def make_days(n=7, rain=True):
@@ -155,8 +158,8 @@ class TestAdaptiveLayout(unittest.TestCase):
     def test_plan_can_still_avoid_circles_if_asked(self):
         """plan() keeps its (now unused by the scene) ability to keep clear of circles."""
         w, h = 500, 200
-        pt = sc.arc_point(0.95, QRectF(0, 0, w, h), h * 0.11)
-        circle = (pt.x(), pt.y(), h * 0.11 * FS.SUN_CLEARANCE)
+        x, y = SP.place_rect(100.0, 8.0, -36.8, 0, 0, w, h, h * 0.11)    # a low morning Sun, lower right
+        circle = (x, y, h * 0.11 * FS.SUN_CLEARANCE)
         lay = self.plan(w, h, rects=[QRectF(16, 166, 220, 18)], circles=[circle])
         self.assertTrue(lay is None or not overlaps_circle(lay.rect, circle))
 
@@ -281,10 +284,9 @@ class TestInScenes(GuiCase):
     def test_sun_and_moon_unchanged_and_paint_cost(self):
         s = sc.WeatherScene()
         s.resize(490, 200)
-        s.clock = lambda: 5000.0
-        s.set_conditions(sc.Conditions(sc.CLEAR, 0, daylight=1.0, sun_rise_ts=0, sun_set_ts=10_000,
-                                       moon_phase_angle=60, moon_limb=270, moon_up=True,
-                                       moon_rise_ts=-5000, moon_set_ts=9000))
+        s.clock = lambda: SWEEP_T0 + 5 * 3600
+        s.set_conditions(sc.Conditions(sc.CLEAR, 0, daylight=1.0, latitude=-36.85, longitude=174.76,
+                                       moon_phase_angle=60, moon_limb=270))
         self.scene_frame(s)
         no_fc = (s.sun_drawn, s.moon_drawn)
         s.set_forecast(make_days(), TODAY, "C")
@@ -301,26 +303,26 @@ class TestInScenes(GuiCase):
         s = sc.WeatherScene()
         s.resize(490, 200)
         s.clock = lambda: prog_now
-        s.set_conditions(sc.Conditions(sc.CLEAR, 0, daylight=1.0, sun_rise_ts=0, sun_set_ts=10_000,
-                                       moon_phase_angle=60, moon_limb=270, moon_up=True,
-                                       moon_rise_ts=-2_000, moon_set_ts=10_500))
+        s.set_conditions(sc.Conditions(sc.CLEAR, 0, daylight=1.0, latitude=-36.85, longitude=174.76,
+                                       moon_phase_angle=60, moon_limb=270))
         if forecast:
             s.set_forecast(make_days(), TODAY, "C")
         return s
 
     def test_forecast_fixed_while_sun_and_moon_pass_behind(self):
         """1.11.1: the forecast stays put with the same days all day; the Sun and Moon
-        follow their arcs unchanged and pass behind it."""
+        follow their paths unchanged and pass behind it (2.5.2: their real paths over
+        Auckland on 2 Dec 2026, 05:00-21:00 NZDT: the Sun rises behind the lower right)."""
         rects, counts, behind = set(), set(), 0
         for i in range(0, 101, 2):
-            now = i / 100 * 10_000
+            now = SWEEP_T0 + i / 100 * 16 * 3600
             with_fc, without = self.make_scene(now), self.make_scene(now, forecast=False)
             img_a, img_b = self.scene_frame(with_fc), self.scene_frame(without)
             lay = with_fc.forecast_layout
             self.assertIsNotNone(lay, i)
             rects.add(tuple(round(v, 6) for v in lay.rect.getRect()))
             counts.add(len(lay.cells))
-            # Sun and Moon: identical positions, progress and timing with or without the forecast
+            # Sun and Moon: identical positions with or without the forecast
             self.assertEqual(with_fc.sun_drawn, without.sun_drawn, i)
             self.assertEqual(with_fc.moon_drawn, without.moon_drawn, i)
             for body in (with_fc.sun_drawn, with_fc.moon_drawn):

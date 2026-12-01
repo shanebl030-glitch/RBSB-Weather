@@ -1653,3 +1653,47 @@ Created By Shane BlackbuRn
 **Shane (23 Nov):** "buy me a coffee to be $1.47 NZD", not as a new version and not announced. The amount is changed in the app, the README, the user guide and the tests. There is no version bump or CHANGELOG entry; it ships with the next release.
 
 Created By Shane BlackbuRn
+
+## Session – 2026-12-02 – 2.5.2 in development (the Sun and Moon where they really are)
+
+**Shane (30 Nov):** the Sun and Moon looked astronomically wrong on his phone and widget;
+investigate all four RBSB-Weather products before changing anything.
+
+**Investigation (published for Shane's review):** every product placed the Sun and Moon
+by how far they were between rising and setting, on one fixed arc from the bottom-left
+to the bottom-right. That is a mirror image in the Southern Hemisphere, never shows how
+high they really climb, and turned the Moon's lit side from a hemisphere guess.
+
+**Shane (2 Dec), approved:**
+1. the Moon lit as it really is in that sky;
+2. the whole horizon across the view, with the method, its boundaries and distortions
+   documented;
+3. Android and its widget first, then the Galaxy Watch, then the desktop;
+4. versions Desktop 2.5.2, Android 0.7.3, Watch 0.1.0-dev.
+
+He also asked for: the NASA Moon and the approved look kept; cloud and rain direction
+corrected; playback checked for the right moment; no jumps at the projection's edges;
+performance kept; common reference tests on every platform at all six places with
+seasonal and polar cases; the reference library, version and measured accuracy
+documented; before-and-after pictures; all features and settings kept; separate
+branches, and no merge, release or production key without his approval.
+
+**Done (branch `claude/astro-sky-2.5.2`, from main `a99e08a`):**
+- `sky_positions.py` and `sky_projection.py`: the same formulas as Android 0.7.3, line
+  for line (Python), checked against the same reference file.
+- The scene draws the Sun and Moon from them, including the Moon's turn and the wrap.
+- Daylight, twilight and the Sun's warmth from the Sun's real height.
+- Wind on screen follows the view (east right in the south, left in the north).
+- Tests: new `test_sky_projection.py`; the arc tests rewritten for the real sky.
+- `docs/SKY_PROJECTION.md` (identical in all three repositories), the reference and
+  moments files, their generator scripts in `tools/astro/`, and
+  `tools/astro/sky_moment_pictures.py` for the before/after pictures.
+- README, user guide, CHANGELOG, version 2.5.2.
+
+**Before/after:** the 50 fixed moments drawn by 2.5.1 (main) and by this branch.
+East Tāmaki at 07:41 on 30 Nov (Shane's screenshot): before, the Sun lower-left; after,
+the Sun low on the right (ESE) and the Moon just left of centre (NNW), lit upper right.
+
+Not merged or released; waiting for Shane's review.
+
+Created By Shane BlackbuRn

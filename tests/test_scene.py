@@ -78,39 +78,47 @@ class TestClassifyAndMoon(unittest.TestCase):
 
 
 class TestConditions(unittest.TestCase):
+    # 2.5.2: daylight and twilight come from the Sun's real altitude at the moment shown
+    # (the forecast's sunrise and sunset times are no longer needed for them)
+    @staticmethod
+    def _nz(local):
+        from zoneinfo import ZoneInfo
+        return dt.datetime.fromisoformat(local).replace(tzinfo=ZoneInfo("Pacific/Auckland")).timestamp()
+
     def test_day_night_twilight(self):
-        self.assertEqual(sc.conditions_from_forecast(_fc(now="2026-11-15T13:00")).daylight, 1.0)
-        night = sc.conditions_from_forecast(_fc(now="2026-11-15T23:30"))
+        fc = _fc(lat=-36.85)                               # 174.7 E; sunset 15 Nov about 20:08 NZDT
+        self.assertEqual(sc.conditions_from_forecast(fc, now=self._nz("2026-11-15T13:00")).daylight, 1.0)
+        night = sc.conditions_from_forecast(fc, now=self._nz("2026-11-15T23:30"))
         self.assertEqual(night.daylight, 0.0)
         self.assertEqual(night.twilight, 0.0)
-        dusk = sc.conditions_from_forecast(_fc(now="2026-11-15T20:10"))
-        self.assertAlmostEqual(dusk.twilight, 1.0, delta=0.01)
-        self.assertAlmostEqual(dusk.daylight, 0.5, delta=0.01)
-        dawn = sc.conditions_from_forecast(_fc(now="2026-11-15T05:50"))
+        dusk = sc.conditions_from_forecast(fc, now=self._nz("2026-11-15T20:08"))
+        self.assertGreater(dusk.twilight, 0.9)
+        self.assertAlmostEqual(dusk.daylight, 0.5, delta=0.05)
+        dawn = sc.conditions_from_forecast(fc, now=self._nz("2026-11-15T05:52"))
         self.assertGreater(dawn.twilight, 0.6)
         self.assertLess(dawn.daylight, 0.5)
 
-    def test_sun_progress(self):
-        self.assertAlmostEqual(sc.conditions_from_forecast(_fc(now="2026-11-15T06:00")).sun_progress, 0.0)
-        mid = sc.conditions_from_forecast(_fc(now="2026-11-15T13:05")).sun_progress
-        self.assertAlmostEqual(mid, 0.5, delta=0.01)
+    def test_daylight_follows_the_moment_shown(self):
+        fc = _fc(lat=-36.85)
+        noon = self._nz("2026-11-15T13:00")
+        self.assertEqual(sc.conditions_from_forecast(fc, now=noon).daylight, 1.0)
+        self.assertEqual(sc.conditions_from_forecast(fc, now=noon, offset_s=10.5 * 3600).daylight, 0.0)   # 23:30
 
-    def test_clock_advances_since_download(self):
-        fc = _fc(now="2026-11-15T19:00", fetched_at=1000.0)
-        later = sc.conditions_from_forecast(fc, now=1000.0 + 3 * 3600)   # 22:00 -> night
-        self.assertEqual(later.daylight, 0.0)
-        self.assertEqual(sc.conditions_from_forecast(fc, now=1000.0).daylight, 1.0)
-
-    def test_fallback_without_sun_times_uses_is_day(self):
+    def test_daylight_without_sun_times(self):
+        # no daily forecast (no sunrise/sunset) or an unreadable time: still from the real Sun
         fc = _fc(is_day=0)
         fc.daily = []
-        self.assertEqual(sc.conditions_from_forecast(fc).daylight, 0.0)
+        self.assertEqual(sc.conditions_from_forecast(fc, now=self._nz("2026-11-15T13:00")).daylight, 1.0)
         fc = _fc(is_day=1, now="garbage")
-        self.assertEqual(sc.conditions_from_forecast(fc).daylight, 1.0)
+        self.assertEqual(sc.conditions_from_forecast(fc, now=self._nz("2026-11-15T23:30")).daylight, 0.0)
 
     def test_wind_direction_and_hemisphere(self):
+        # looking north from the Southern Hemisphere east is on the right (2.5.2)
         self.assertEqual(sc.conditions_from_forecast(_fc(wind_dir=270)).wind_sign, 1.0)   # from W -> right
         self.assertEqual(sc.conditions_from_forecast(_fc(wind_dir=90)).wind_sign, -1.0)   # from E -> left
+        # looking south from the Northern Hemisphere it is on the left
+        self.assertEqual(sc.conditions_from_forecast(_fc(wind_dir=270, lat=51.5)).wind_sign, -1.0)
+        self.assertEqual(sc.conditions_from_forecast(_fc(wind_dir=90, lat=51.5)).wind_sign, 1.0)
         self.assertTrue(sc.conditions_from_forecast(_fc(lat=-36.8)).southern)
         self.assertFalse(sc.conditions_from_forecast(_fc(lat=51.5)).southern)
 
@@ -128,7 +136,7 @@ class TestSceneRendering(unittest.TestCase):
         cls.app = qapp()
 
     def test_all_codes_all_times_render(self):
-        times = {"day": dict(daylight=1.0), "dusk": dict(daylight=0.5, twilight=1.0, sun_progress=0.97),
+        times = {"day": dict(daylight=1.0), "dusk": dict(daylight=0.5, twilight=1.0, sun_altitude=1.0),
                  "night": dict(daylight=0.0)}
         worst = 0.0
         for code in all_codes() + [None, 42]:

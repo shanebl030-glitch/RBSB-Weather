@@ -502,7 +502,7 @@ class TestMoonTab(TempEnvTestCase):
         s = sc.WeatherScene()
         s.resize(400, 200)
         s.set_conditions(sc.Conditions(sc.CLEAR, 0, daylight=0, moon_phase_angle=60, moon_limb=270,
-                                       moon_up=False))
+                                       moon_altitude=-5.0))            # below the horizon
         img = QImage(400, 200, QImage.Format.Format_ARGB32_Premultiplied)
         p = QPainter(img)
         with mock.patch("rbsb_weather.moon_render.render_moon") as rm:
@@ -517,7 +517,7 @@ class TestMoonTab(TempEnvTestCase):
         s = sc.WeatherScene()
         s.resize(400, 200)
         s.set_conditions(sc.Conditions(sc.CLEAR, 0, daylight=0, moon_phase_angle=60, moon_limb=270,
-                                       moon_rotation=121.0, moon_up=True, moon_altitude=47))
+                                       moon_rotation=121.0, moon_altitude=47))
         img = QImage(400, 200, QImage.Format.Format_ARGB32_Premultiplied)
         p = QPainter(img)
         with mock.patch("rbsb_weather.moon_render.render_moon", wraps=__import__(
@@ -525,7 +525,12 @@ class TestMoonTab(TempEnvTestCase):
             s.paint_scene(p, QRectF(0, 0, 400, 200))
         p.end()
         self.assertTrue(rm.called)
-        self.assertEqual(rm.call_args.kwargs.get("rotation"), 121.0)
+        # 2.5.2: the turn that puts the lit side where it really appears on screen (the
+        # parallactic angle 121 carried through the projection, docs/SKY_PROJECTION.md)
+        from rbsb_weather import sky_projection as SP
+        rad = 200 * 0.09
+        _phi, rot = SP.moon_turn(270, 121.0, 261.0, 47.0, lambda a, b: SP.place_rect(a, b, 1.0, 0, 0, 400, 200, rad))
+        self.assertAlmostEqual(rm.call_args.kwargs.get("rotation"), rot, places=6)
 
 
 def tearDownModule():

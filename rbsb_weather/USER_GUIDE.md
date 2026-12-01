@@ -33,18 +33,29 @@ country shown next to each result.
 
 The top card shows a live sky for the selected place:
 
-* The **sky colour** follows the local time there, including dawn and dusk.
-* The **sun** and **moon** follow the same arc across the sky at their
-  real times there:
-  - each rises from just below the horizon at the bottom left;
-  - it climbs to the top of the sky halfway between rising and setting;
-  - it sinks and disappears below the bottom right when it sets.
+* The **sky colour** follows the Sun there, including dawn and dusk (and the
+  long twilight of polar winters).
+* The **sun** and **moon** are where they really are in that place's sky
+  (2.5.2), as if you were looking towards the equator: north from New
+  Zealand, Australia and the rest of the Southern Hemisphere, south from the
+  Northern Hemisphere.
+  - The whole horizon fits across the sky: the direction you're facing is in
+    the middle, and the direction behind you is at both edges.
+  - So from the Southern Hemisphere the sun and moon rise on the right (east)
+    and set on the left (west); from the Northern Hemisphere they rise on the
+    left and set on the right.
+  - How high they climb, and where they rise and set, changes with the
+    seasons. Near the poles the midnight sun circles low through the sky; in
+    polar winter the sun stays below the horizon and the sky shows only
+    twilight at midday.
+  - If the sun or moon goes behind you, it slides off one edge and comes back
+    in at the other.
 
-  The sun is shown by day. The moon is shown whenever it's really above the
-  horizon, day or night, in its real phase, so you'll often see both
-  together. By day it's pale, like the real daytime moon. When it's below
-  the horizon it isn't shown. **Stars** come out at night. Everything
-  glides smoothly, minute by minute.
+  The sun is shown while it's up. The moon is shown whenever it's really above
+  the horizon, day or night, in its real phase and lit on the side it really
+  is lit in that sky, so you'll often see both together. By day it's pale,
+  like the real daytime moon. When it's below the horizon it isn't shown.
+  **Stars** come out at night. Everything glides smoothly, second by second.
 * **Clouds** drift with the current wind from the forecast:
   - **Speed:** the stronger the wind, the faster they move. In calm air
     they still drift gently, taking about 2½ minutes to cross the sky. At
@@ -54,10 +65,12 @@ The top card shows a live sky for the selected place:
   - **Direction:** they move the way the wind is blowing *towards*. Forecasts
     give the direction the wind comes *from*: a westerly blows from the west
     towards the east.
-  - **East is to the right,** as on a weather map, so a westerly moves the
-    clouds right and an easterly moves them left. The picture is a side view,
-    so a wind blowing mostly north or south can't be shown head-on. Those
-    clouds drift slowly towards whichever side the wind leans.
+  - **East is on the right in the Southern Hemisphere and on the left in the
+    Northern,** matching the view of the sky (2.5.2; before, east was always
+    on the right). So a westerly moves the clouds right in New Zealand and
+    left in London. The picture is a side view, so a wind blowing mostly
+    north or south can't be shown head-on. Those clouds drift slowly towards
+    whichever side the wind leans.
   - **When the forecast updates** with a different wind, the clouds ease
     into the new speed and direction over a few seconds instead of jumping.
     A change of direction slows them, turns them round, and speeds them up
@@ -81,8 +94,8 @@ not just numbers:
 For the time shown, the sky has:
 * **that hour's weather** from the hourly forecast: clear, cloudy, rain,
   showers, snow, fog or thunderstorms;
-* **the Sun and Moon where they'll be,** with day, dusk and night at the
-  right times (tomorrow's hours use tomorrow's sunrise and sunset);
+* **the Sun and Moon exactly where they'll be** at that moment, with day,
+  dusk and night at the right times;
 * **the card text for that hour:** its temperature, its weather and its
   chance of rain, marked "▶ Forecast for …".
 
@@ -120,7 +133,7 @@ window or change the widget's size, and never shrinks the text to fit more.
 
 The forecast keeps clear of the text on the card and stays fixed in the
 bottom-right corner, with the same number of days all day. When the sun or
-moon sets through that corner, it passes behind the forecast, whose soft
+moon rises or sets through that corner, it passes behind the forecast, whose soft
 shade keeps the text readable. It updates with the weather, follows the
 selected place, and uses your temperature unit.
 

@@ -1,7 +1,9 @@
 """Animated, realistic weather scenes and icons (pure QPainter, no image files).
 
-* WeatherScene  – a sky scene: time-of-day sky colours, the sun moving along
-  its daily arc, a moon in its real phase with twinkling stars, layered
+* WeatherScene  – a sky scene: time-of-day sky colours, the Sun and Moon where
+  they really are in the place's sky (2.5.2: sky_positions.py, drawn through
+  sky_projection.py - docs/SKY_PROJECTION.md), the Moon in its real phase and
+  with its lit side as it really appears, twinkling stars, layered
   volumetric clouds drifting with the wind, rain (slanted by wind, with
   splashes), drizzle, swaying snow, drifting fog and lightning.
 * WeatherIcon   – small animated icon for forecast rows.
@@ -29,6 +31,9 @@ from PyQt6.QtCore import QLineF, QObject, QPointF, QRectF, Qt, QTimer
 from PyQt6.QtGui import (QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap,
                          QRadialGradient)
 from PyQt6.QtWidgets import QSizePolicy, QWidget
+
+from . import sky_projection as SP
+from .sky_positions import Body, sky_at
 
 FPS = 24          # weather moves slowly; 24 fps looks smooth and saves ~20% CPU vs 30
 
@@ -125,50 +130,37 @@ def _mix(c1: QColor, c2: QColor, t: float) -> QColor:
 # ------------------------------------------------------------- conditions
 @dataclass
 class Conditions:
+    """What the sky shows. latitude/longitude: the place the Sun and Moon are worked out
+    for, at the scene's clock (WeatherScene.sky(), 2.5.2); None for a placeholder sky (no
+    forecast yet, tests), which puts them at sun_azimuth/sun_altitude and
+    moon_azimuth/moon_altitude instead. wind_east: drift on screen, +1 to the right
+    (towards the east when looking north from the Southern Hemisphere, the west when
+    looking south from the Northern)."""
     kind: str = PARTLY
     intensity: float = 0.4
     daylight: float = 1.0          # 0 night .. 1 full day
     twilight: float = 0.0          # 0..1 strength of dawn/dusk glow
-    sun_progress: float = 0.5      # 0 at sunrise .. 1 at sunset
     wind_kmh: float = 10.0
     wind_sign: float = 1.0         # +1 drift right, -1 drift left
-    wind_east: Optional[float] = None   # signed drift, see wind_drift() (1.17); None: wind_sign
+    wind_east: Optional[float] = None   # signed drift on screen, see conditions_from_forecast; None: wind_sign
     from_forecast: bool = False         # built from real forecast data (not the placeholder)
     cloud_cover: Optional[float] = None
     moon_age: float = 0.5
-    southern: bool = False         # southern hemisphere: moon appears mirrored
+    southern: bool = False         # southern hemisphere (for the hemisphere-only Moon view)
     moon_phase_angle: Optional[float] = None   # from moon.py (0 full .. 180 new)
     moon_limb: float = 270.0                    # bright-limb position angle
     moon_rotation: Optional[float] = None       # parallactic angle for this place (None: hemisphere)
-    moon_up: bool = True                        # above the horizon right now
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
+    sun_azimuth: float = 180.0
+    sun_altitude: float = 60.0
+    moon_azimuth: float = 261.0
     moon_altitude: float = 45.0
-    moon_progress: Optional[float] = None       # 0 at moonrise .. 1 at moonset (None: unknown)
-    # Real rise/set moments (epoch seconds). When known, the scene works out the Sun's
-    # and Moon's place on their arc continuously from the clock, so they glide.
-    sun_rise_ts: Optional[float] = None
-    sun_set_ts: Optional[float] = None
-    moon_rise_ts: Optional[float] = None
-    moon_set_ts: Optional[float] = None
 
     def __post_init__(self):
         # Conditions made with only the older left/right wind_sign drift fully that way.
         if self.wind_east is None:
             self.wind_east = 1.0 if self.wind_sign >= 0 else -1.0
-
-    def sun_progress_at(self, now: float) -> float:
-        if self.sun_rise_ts is not None and self.sun_set_ts is not None and self.sun_set_ts > self.sun_rise_ts:
-            return (now - self.sun_rise_ts) / (self.sun_set_ts - self.sun_rise_ts)
-        return self.sun_progress
-
-    def moon_progress_at(self, now: float) -> Optional[float]:
-        if self.moon_rise_ts is not None and self.moon_set_ts is not None and self.moon_set_ts > self.moon_rise_ts:
-            return (now - self.moon_rise_ts) / (self.moon_set_ts - self.moon_rise_ts)
-        if self.moon_progress is not None:
-            return self.moon_progress
-        if not self.moon_up:
-            return None
-        # rise/set unknown (e.g. polar regions): place it by altitude, past the top
-        return 0.5 + 0.5 * (1 - max(0.0, min(90.0, self.moon_altitude)) / 90.0)
 
     @property
     def cloud_amount(self) -> float:
@@ -186,41 +178,7 @@ class Conditions:
                 THUNDER: 0.65 + 0.2 * self.intensity}[self.kind]
 
 
-_pass_cache: dict = {}
-
-
-def _moon_pass_cached(now_utc: dt.datetime, lat: float, lon: float):
-    """Moonrise/moonset of the Moon's current pass, reused while still inside it."""
-    from . import moon as _moon
-    key = (round(lat, 3), round(lon, 3))
-    hit = _pass_cache.get(key)
-    if hit is not None and hit[0] is not None and hit[1] is not None and hit[0] <= now_utc <= hit[1]:
-        return hit
-    _up, rise, sett = _moon.moon_pass(now_utc, lat, lon)
-    if len(_pass_cache) > 64:
-        _pass_cache.clear()
-    _pass_cache[key] = (rise, sett)
-    return rise, sett
-
-
 DAY_MOON_FADE = 0.3       # the daytime Moon is drawn at 70% strength, washed out by the sky
-
-
-def arc_point(progress: float, r: QRectF, rad: float) -> Optional[QPointF]:
-    """Where the Sun or Moon sits on its arc across the scene.
-
-    progress 0 = rising: just below the horizon at the bottom-left.
-    progress 0.5 = highest: top middle. progress 1 = setting: just below the
-    bottom-right. Outside 0..1 it's below the horizon (None)."""
-    if progress is None or not 0.0 <= progress <= 1.0:
-        return None
-    w, h = r.width(), r.height()
-    x0, x1 = r.left() + w * 0.05, r.right() - w * 0.05
-    horizon = r.bottom() + rad * 1.05            # fully hidden at the very start and end
-    apex = r.top() + max(rad * 1.35, h * 0.2)
-    x = x0 + (x1 - x0) * progress
-    y = horizon - (horizon - apex) * math.sin(math.pi * progress)
-    return QPointF(x, y)
 
 
 PLAYBACK_MAX_S = 24 * 3600          # forecast playback looks up to 24 hours ahead (1.18)
@@ -270,24 +228,15 @@ def playback_seconds(fc, now: Optional[float] = None) -> float:
     return max(0.0, min(PLAYBACK_MAX_S, ahead))
 
 
-def _day_for(fc, date: Optional[dt.date]):
-    """The daily forecast for a local date (for its sunrise and sunset); today's if the
-    date isn't in the forecast."""
-    if date is not None:
-        iso = date.isoformat()
-        for d in fc.daily:
-            if d.date == iso:
-                return d
-    return fc.daily[0] if fc.daily else None
-
-
 def conditions_from_forecast(fc, now: Optional[float] = None, offset_s: float = 0.0) -> Conditions:
-    """Build scene conditions from a Forecast, advancing the location's clock
-    by the time elapsed since download so the sun keeps moving.
+    """Build scene conditions from a Forecast, advancing the location's clock by the
+    time elapsed since download.
 
     offset_s > 0 (forecast playback, 1.18): the sky offset_s seconds from now - that
-    hour's weather from the hourly forecast, the Sun for that day's sunrise and sunset,
-    and the Moon at that moment. The wind stays as now: the hourly forecast has none."""
+    hour's weather from the hourly forecast, and daylight and the Moon for that instant.
+    The wind stays as now: the hourly forecast has none. The Sun and Moon themselves are
+    placed by the scene for its clock, which playback moves on by the same offset
+    (2.5.2: from their real positions, sky_positions.py)."""
     c = fc.current
     now = time.time() if now is None else now
     at = now + offset_s                                  # the moment shown (epoch seconds)
@@ -300,58 +249,30 @@ def conditions_from_forecast(fc, now: Optional[float] = None, offset_s: float = 
         if hp is not None and hp.weather_code is not None:
             code, cover = hp.weather_code, None          # no hourly cloud cover in the data
     kind, intensity = classify(code)
+    lat, lon = fc.location.latitude, fc.location.longitude
     cond = Conditions(kind=kind, intensity=intensity, wind_kmh=c.wind_speed or 0.0,
                       cloud_cover=cover, from_forecast=True)
-    if c.wind_direction is not None:                    # degrees the wind comes FROM
-        cond.wind_east = wind_drift(c.wind_direction)    # -> the way it blows TO
-        cond.wind_sign = 1.0 if cond.wind_east >= 0 else -1.0
+    # degrees the wind comes FROM -> the way it blows TO, then onto the screen: east is on
+    # the right looking north (Southern Hemisphere), on the left looking south (2.5.2)
+    east = wind_drift(c.wind_direction) if c.wind_direction is not None else 1.0
+    cond.wind_east = east * SP.east_is_right(lat)
+    cond.wind_sign = 1.0 if cond.wind_east >= 0 else -1.0
 
-    today = _day_for(fc, local_now.date() if local_now else None)
-    try:
-        rise = dt.datetime.fromisoformat(today.sunrise) if today and today.sunrise else None
-        sset = dt.datetime.fromisoformat(today.sunset) if today and today.sunset else None
-    except ValueError:
-        rise = sset = None
-
-    if local_now and rise and sset and sset > rise:
-        # compare by time of day so a long-running app keeps looking right
-        m = local_now.hour * 60 + local_now.minute + local_now.second / 60
-        r = rise.hour * 60 + rise.minute
-        s_ = sset.hour * 60 + sset.minute
-        tw = 40.0
-        if r + tw <= m <= s_ - tw:
-            cond.daylight = 1.0
-        elif m < r - tw or m > s_ + tw:
-            cond.daylight = 0.0
-        else:
-            edge = r if abs(m - r) < abs(m - s_) else s_
-            cond.daylight = max(0.0, min(1.0, 0.5 + (m - edge) / (2 * tw) * (1 if edge == r else -1)))
-            cond.twilight = 1.0 - abs(m - edge) / tw
-        cond.sun_progress = max(-0.2, min(1.2, (m - r) / max(1.0, s_ - r)))
-        cond.sun_rise_ts = at - (m - r) * 60.0
-        cond.sun_set_ts = at + (s_ - m) * 60.0
-    else:
-        cond.daylight = 1.0 if c.is_day else 0.0
-        cond.sun_progress = 0.35
-    # the Moon at the moment shown (before 1.18 always the real now, even when asked for
-    # another moment; the same for live use, where `at` is now)
     now_utc = dt.datetime.fromtimestamp(at, dt.timezone.utc)
     cond.moon_age = moon_phase(now_utc)
+    cond.southern = lat < 0
     try:
-        from . import moon as _moon
-        ph = _moon.moon_phase(now_utc)
-        cond.moon_phase_angle, cond.moon_limb = ph.phase_angle, ph.bright_limb
-        loc = fc.location
-        q, alt, _az, h0 = _moon.sky_geometry(_moon.julian_day(now_utc), loc.latitude, loc.longitude)
-        cond.moon_rotation, cond.moon_up, cond.moon_altitude = q, alt > h0, alt
-        if cond.moon_up:
-            rise, sett = _moon_pass_cached(now_utc, loc.latitude, loc.longitude)
-            if rise is not None and sett is not None:
-                cond.moon_rise_ts, cond.moon_set_ts = rise.timestamp(), sett.timestamp()
-                cond.moon_progress = cond.moon_progress_at(now_utc.timestamp())
-    except Exception:          # pragma: no cover - fall back to the drawn moon
-        pass
-    cond.southern = fc.location.latitude < 0
+        sky = sky_at(now_utc, lat, lon)
+    except Exception:          # pragma: no cover - keep the old day/night and the drawn moon
+        sky = None
+    if sky is None:
+        cond.daylight = 1.0 if c.is_day else 0.0
+        return cond
+    cond.daylight, cond.twilight = SP.daylight(sky.sun.altitude), SP.twilight(sky.sun.altitude)
+    cond.latitude, cond.longitude = lat, lon
+    cond.sun_azimuth, cond.sun_altitude = sky.sun.azimuth, sky.sun.altitude
+    cond.moon_azimuth, cond.moon_altitude = sky.moon.azimuth, sky.moon.altitude
+    cond.moon_phase_angle, cond.moon_limb, cond.moon_rotation = sky.phase_angle, sky.bright_limb, sky.parallactic
     return cond
 
 
@@ -514,6 +435,17 @@ def cloud_sprite(w: int, h: int, darkness: float, seed: int) -> QPixmap:
     return pix
 
 
+@dataclass(frozen=True)
+class SkyState:
+    """The Sun and Moon the scene draws (see WeatherScene.sky())."""
+    lat: float
+    sun: Body
+    moon: Body
+    bright_limb: float
+    parallactic: float
+    phase_angle: Optional[float]
+
+
 # -------------------------------------------------------------- the scene
 class WeatherScene(_Animated):
     """Full animated sky scene."""
@@ -521,9 +453,12 @@ class WeatherScene(_Animated):
     def __init__(self, parent=None, seed: int = 7, scrim: bool = True, rounded: float = 10.0):
         super().__init__(parent)
         self.cond = Conditions()
-        self.clock = time.time             # wall clock for the Sun/Moon arc (tests can replace it)
-        self.sun_drawn = None              # (x, y, progress) of the last painted Sun, for tests
-        self.moon_drawn = None
+        self.clock = time.time             # wall clock for the Sun and Moon (tests and playback replace it)
+        self.sun_drawn = None              # (x, y, altitude) of the last painted Sun, for tests
+        self.moon_drawn = None             # (x, y, altitude) of the last painted Moon
+        self.moon_lit_angle = None         # where its lit side was drawn, degrees counter-clockwise from up
+        self._sky_key = None
+        self._sky_last = None
         # mini forecast in the bottom-right corner (see forecast_strip.py)
         self.forecast_days: list = []
         self.forecast_today = None
@@ -971,6 +906,7 @@ class WeatherScene(_Animated):
                 p.drawEllipse(QPointF(r.left() + sx, r.top() + sy), sz * 0.6, sz * 0.6)
 
         # sun or moon
+        self.sun_drawn = self.moon_drawn = self.moon_lit_angle = None
         if amount < 0.97:
             veil = 1 - max(0.0, amount - 0.4) / 0.6 if amount > 0.4 else 1.0
             if c.daylight > 0.05:
@@ -978,8 +914,6 @@ class WeatherScene(_Animated):
             # The Moon is shown whenever it's really above the horizon - by day too (it
             # often is). In daylight it's paler, like the real daytime Moon.
             self._paint_moon(p, r, veil * (1.0 - DAY_MOON_FADE * c.daylight))
-        else:
-            self.sun_drawn = self.moon_drawn = None
 
         # clouds back -> front, flash brightens them; while the weather type changes, the
         # old layout fades out under the new one fading in
@@ -1028,82 +962,116 @@ class WeatherScene(_Animated):
         self._paint_forecast(p, r)
         p.restore()
 
-    def _paint_sun(self, p: QPainter, r: QRectF, alpha: float) -> None:
+    # ------------------------------------------------- the Sun and Moon (2.5.2)
+    def sky(self) -> SkyState:
+        """The Sun and Moon for the scene's clock, worked out at most once a second (the
+        Moon moves about 0.004 degrees a second, far below a pixel). A placeholder sky
+        (no place) uses the conditions' fixed positions."""
         c = self.cond
+        if c.latitude is None or c.longitude is None:
+            return SkyState(1.0, Body(c.sun_azimuth, c.sun_altitude), Body(c.moon_azimuth, c.moon_altitude),
+                            c.moon_limb, c.moon_rotation if c.moon_rotation is not None else
+                            (180.0 if c.southern else 0.0), c.moon_phase_angle)
+        sec = math.floor(self.clock())
+        key = (sec, c.latitude, c.longitude, c.moon_phase_angle is not None)
+        if key == self._sky_key and self._sky_last is not None:
+            return self._sky_last
+        try:
+            n = sky_at(dt.datetime.fromtimestamp(sec, dt.timezone.utc), c.latitude, c.longitude)
+        except (ValueError, OverflowError, OSError):
+            return SkyState(c.latitude, Body(c.sun_azimuth, c.sun_altitude), Body(c.moon_azimuth, c.moon_altitude),
+                            c.moon_limb, c.moon_rotation or 0.0, c.moon_phase_angle)
+        st = SkyState(c.latitude, n.sun, n.moon, n.bright_limb, n.parallactic,
+                      n.phase_angle if c.moon_phase_angle is not None else None)
+        self._sky_key, self._sky_last = key, st
+        return st
+
+    def _paint_sun(self, p: QPainter, r: QRectF, alpha: float) -> None:
+        self.sun_drawn = None
         if alpha <= 0.01:
             return
         w, h = r.width(), r.height()
         rad = min(w, h) * 0.11
-        prog = c.sun_progress_at(self.clock())
-        pt = arc_point(prog, r, rad)
-        self.sun_drawn = None
-        if pt is None:
+        sky = self.sky()
+        if not sky.sun.up:
             return                                   # below the horizon
-        cx, cy = pt.x(), pt.y()
-        self.sun_drawn = (cx, cy, prog)
-        warm = max(c.twilight, 1 - math.sin(math.pi * prog) * 1.6)
+        x, cy = SP.place_rect(sky.sun.azimuth, sky.sun.altitude, sky.lat, r.left(), r.top(), w, h, rad)
+        self.sun_drawn = (x, cy, sky.sun.altitude)
+        warm = SP.warmth(sky.sun.altitude)
         core = _mix(QColor(255, 248, 215), QColor(255, 190, 110), max(0.0, min(1.0, warm)))
-        p.save()
-        p.setOpacity(alpha)
-        glow = QRadialGradient(QPointF(cx, cy), rad * 4.2)
-        g0 = QColor(core); g0.setAlpha(150)
-        g1 = QColor(core); g1.setAlpha(0)
-        glow.setColorAt(0, g0)
-        glow.setColorAt(0.35, QColor(core.red(), core.green(), core.blue(), 55))
-        glow.setColorAt(1, g1)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(glow)
-        p.drawEllipse(QPointF(cx, cy), rad * 4.2, rad * 4.2)
-        # slowly rotating soft rays
-        p.translate(cx, cy)
-        p.rotate(self.t * 6)
-        ray = QColor(core); ray.setAlpha(40)
-        p.setBrush(ray)
-        for i in range(12):
-            p.rotate(30)
-            pth = QPainterPath()
-            pth.moveTo(-rad * 0.18, 0)
-            pth.lineTo(0, -rad * (2.4 + 0.25 * math.sin(self.t * 2 + i)))
-            pth.lineTo(rad * 0.18, 0)
-            p.drawPath(pth)
-        p.resetTransform()
-        disc = QRadialGradient(QPointF(cx - rad * 0.3, cy - rad * 0.3), rad * 1.3)
-        disc.setColorAt(0, QColor(255, 255, 245))
-        disc.setColorAt(1, core)
-        p.setBrush(disc)
-        p.drawEllipse(QPointF(cx, cy), rad, rad)
-        p.restore()
+        # at the point behind the viewer the Sun is drawn at both ends of the panorama, so it slides across
+        for cx, weight in SP.copies_rect(x, r.left(), w, rad):
+            p.save()
+            p.setOpacity(alpha * weight)
+            glow = QRadialGradient(QPointF(cx, cy), rad * 4.2)
+            g0 = QColor(core); g0.setAlpha(150)
+            g1 = QColor(core); g1.setAlpha(0)
+            glow.setColorAt(0, g0)
+            glow.setColorAt(0.35, QColor(core.red(), core.green(), core.blue(), 55))
+            glow.setColorAt(1, g1)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(glow)
+            p.drawEllipse(QPointF(cx, cy), rad * 4.2, rad * 4.2)
+            # slowly rotating soft rays
+            p.save()
+            p.translate(cx, cy)
+            p.rotate(self.t * 6)
+            ray = QColor(core); ray.setAlpha(40)
+            p.setBrush(ray)
+            for i in range(12):
+                p.rotate(30)
+                pth = QPainterPath()
+                pth.moveTo(-rad * 0.18, 0)
+                pth.lineTo(0, -rad * (2.4 + 0.25 * math.sin(self.t * 2 + i)))
+                pth.lineTo(rad * 0.18, 0)
+                p.drawPath(pth)
+            p.restore()
+            disc = QRadialGradient(QPointF(cx - rad * 0.3, cy - rad * 0.3), rad * 1.3)
+            disc.setColorAt(0, QColor(255, 255, 245))
+            disc.setColorAt(1, core)
+            p.setBrush(disc)
+            p.drawEllipse(QPointF(cx, cy), rad, rad)
+            p.restore()
 
     def _paint_moon(self, p: QPainter, r: QRectF, alpha: float) -> None:
-        self.moon_drawn = None
-        if alpha <= 0.01 or not self.cond.moon_up:
+        self.moon_drawn = self.moon_lit_angle = None
+        sky = self.sky()
+        if alpha <= 0.01 or not sky.moon.up:
             return                                   # only drawn when it's really in the sky
         w, h = r.width(), r.height()
         rad = min(w, h) * 0.09
-        # the same arc as the Sun: rises bottom-left, highest mid-sky, sets bottom-right
-        prog = self.cond.moon_progress_at(self.clock())
-        pt = arc_point(prog, r, rad)
-        if pt is None:
-            return
-        cx, cy = pt.x(), pt.y()
-        self.moon_drawn = (cx, cy, prog)
+
+        def place(az: float, alt: float) -> tuple[float, float]:
+            return SP.place_rect(az, alt, sky.lat, r.left(), r.top(), w, h, rad)
+
+        x, cy = place(sky.moon.azimuth, sky.moon.altitude)
+        # the lit side as it really appears (bright limb - parallactic angle from the zenith),
+        # carried through the projection: docs/SKY_PROJECTION.md section 6
+        lit, rotation = SP.moon_turn(sky.bright_limb, sky.parallactic, sky.moon.azimuth, sky.moon.altitude, place)
+        self.moon_drawn = (x, cy, sky.moon.altitude)
+        self.moon_lit_angle = lit
         day = max(0.0, min(1.0, self.cond.daylight))
-        p.save()
-        p.setOpacity(alpha)
-        glow = QRadialGradient(QPointF(cx, cy), rad * 3)
-        glow.setColorAt(0, QColor(220, 230, 255, int(70 * (1 - day))))   # no night glow by day
-        glow.setColorAt(1, QColor(220, 230, 255, 0))
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(glow)
-        p.drawEllipse(QPointF(cx, cy), rad * 3, rad * 3)
-        if self.cond.moon_phase_angle is not None:
+        img = None
+        if sky.phase_angle is not None:
             # the same high-resolution, correctly lit moon as the Moon tab
             try:
                 from .moon_render import render_moon
                 dpr = self.devicePixelRatioF() if self.isVisible() else 1.0
                 px = max(16, int(round(rad * 2 * dpr / 8)) * 8)       # bucketed for the cache
-                img = render_moon(px, self.cond.moon_phase_angle, self.cond.moon_limb,
-                                  self.cond.southern, rotation=self.cond.moon_rotation)
+                img = render_moon(px, sky.phase_angle, sky.bright_limb, self.cond.southern, rotation=rotation)
+            except Exception:
+                img = None                                             # fall back to drawn moon
+        for cx, weight in SP.copies_rect(x, r.left(), w, rad):
+            a = alpha * weight
+            p.save()
+            p.setOpacity(a)
+            glow = QRadialGradient(QPointF(cx, cy), rad * 3)
+            glow.setColorAt(0, QColor(220, 230, 255, int(70 * (1 - day))))   # no night glow by day
+            glow.setColorAt(1, QColor(220, 230, 255, 0))
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(glow)
+            p.drawEllipse(QPointF(cx, cy), rad * 3, rad * 3)
+            if img is not None:
                 p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
                 target = QRectF(cx - rad, cy - rad, 2 * rad, 2 * rad)
                 # Night: drawn as is (dark side with earthshine). Day: the unlit part
@@ -1111,48 +1079,52 @@ class WeatherScene(_Animated):
                 # (dark adds nothing, the lit part brightens the blue) - cross-faded
                 # through twilight so nothing jumps.
                 if day < 1.0:
-                    p.setOpacity(alpha * (1 - day))
+                    p.setOpacity(a * (1 - day))
                     p.drawImage(target, img)
                 if day > 0.0:
-                    p.setOpacity(alpha * day)
+                    p.setOpacity(a * day)
                     p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Screen)
                     p.drawImage(target, img)
                 p.restore()
-                return
-            except Exception:
-                pass                                                   # fall back to drawn moon
+                continue
+            self._paint_drawn_moon(p, cx, cy, rad, lit, sky)
+            p.restore()
+
+    def _paint_drawn_moon(self, p: QPainter, cx: float, cy: float, rad: float, lit: float, sky: SkyState) -> None:
+        """The simple drawn Moon (no textures): disc, maria, then the phase, lit on the
+        right and then turned so the lit side is where it really appears."""
+        p.translate(cx, cy)
+        p.rotate(270.0 - lit)                        # clockwise: lit side from the right to `lit`
+        p.translate(-cx, -cy)
         p.setBrush(QColor(238, 238, 226))
         p.drawEllipse(QPointF(cx, cy), rad, rad)
-        # a few soft maria
         p.setBrush(QColor(200, 200, 190, 120))
         p.drawEllipse(QPointF(cx - rad * 0.3, cy - rad * 0.2), rad * 0.28, rad * 0.22)
         p.drawEllipse(QPointF(cx + rad * 0.25, cy + rad * 0.25), rad * 0.2, rad * 0.16)
-        # phase: earthshine-dark disc, then the lit part = half disc +/- terminator ellipse
-        age = self.cond.moon_age
-        illum = (1 - math.cos(age * math.tau)) / 2          # 0 new .. 1 full
+        if sky.phase_angle is not None:
+            illum = (1 + math.cos(math.radians(sky.phase_angle))) / 2
+        else:
+            illum = (1 - math.cos(self.cond.moon_age * math.tau)) / 2          # 0 new .. 1 full
         if illum < 0.985:
-            waxing = age < 0.5
-            lit_right = waxing != self.cond.southern        # mirrored south of the equator
             disc = QRectF(cx - rad, cy - rad, 2 * rad, 2 * rad)
             half = QPainterPath()
             half.moveTo(cx, cy - rad)
-            half.arcTo(disc, 90, -180 if lit_right else 180)
+            half.arcTo(disc, 90, -180)               # the right half
             half.closeSubpath()
             tw = rad * abs(1 - 2 * illum)
             ell = QPainterPath()
             ell.addEllipse(QPointF(cx, cy), tw, rad)
-            lit = half.united(ell) if illum >= 0.5 else half.subtracted(ell)
+            lit_path = half.united(ell) if illum >= 0.5 else half.subtracted(ell)
             # repaint the whole disc dim, then the lit part bright
             p.setBrush(_mix(self.shown_sky_colors()[0], QColor(70, 72, 80), 0.35))
             p.drawEllipse(QPointF(cx, cy), rad * 1.01, rad * 1.01)
             p.setBrush(QColor(238, 238, 226))
-            p.drawPath(lit)
+            p.drawPath(lit_path)
             p.setBrush(QColor(200, 200, 190, 110))
             mar = QPainterPath()
             mar.addEllipse(QPointF(cx - rad * 0.3, cy - rad * 0.2), rad * 0.28, rad * 0.22)
             mar.addEllipse(QPointF(cx + rad * 0.25, cy + rad * 0.25), rad * 0.2, rad * 0.16)
-            p.drawPath(mar.intersected(lit))
-        p.restore()
+            p.drawPath(mar.intersected(lit_path))
 
 
 # ------------------------------------------------------------ small icons

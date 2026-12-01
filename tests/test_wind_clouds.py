@@ -363,8 +363,8 @@ class TestNothingElseChanged(unittest.TestCase):
         s.resize(*MAIN)
         c = cond(sc.PARTLY, kmh, frm)
         now = time.time()
-        c.sun_rise_ts, c.sun_set_ts = now - 4 * 3600, now + 6 * 3600
-        c.moon_rise_ts, c.moon_set_ts = now - 2 * 3600, now + 8 * 3600
+        c.sun_azimuth, c.sun_altitude = 150.0, 35.0        # (placeholder sky: fixed Sun and Moon)
+        c.moon_azimuth, c.moon_altitude = 230.0, 25.0
         c.daylight = 1.0
         s.clock = lambda: now
         s.set_conditions(c)
