@@ -1702,3 +1702,14 @@ the Sun low on the right (ESE) and the Moon just left of centre (NNW), lit upper
 Not merged or released; waiting for Shane's review.
 
 Created By Shane BlackbuRn
+
+### 2 Dec 2026, evening: README screenshots for 2.5.2
+
+Shane put the Galaxy Watch on hold and asked to focus on releasing Desktop 2.5.2 and
+Android 0.7.3. The README screenshots still showed 2.5.1's fixed arc, so they were retaken
+with `tools/make_screenshots.py` (Python 3.12 / Qt 6.4.2, offscreen, about 07:25 UTC) and
+the captions changed to match the times shown: Auckland at dusk, London before sunrise,
+Tokyo late afternoon in the rain, New York at night in the snow, playback five hours
+ahead. Tests rerun afterwards. Not merged or released.
+
+Created By Shane BlackbuRn

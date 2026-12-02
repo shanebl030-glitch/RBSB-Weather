@@ -46,6 +46,9 @@ desktop. The same method and the same reference tests are used in all three.
   0.1 ms); they glide in sub-pixel steps.
 - Removed: the fixed arc (`arc_point`) and the rise/set-based progress in the scene.
   `moon.moon_pass` and the Moon tab are unchanged.
+- README screenshots retaken with the 2.5.2 sky (the old ones showed the fixed arc);
+  captions updated to the times shown (Auckland at dusk, London before sunrise, Tokyo
+  late afternoon, New York at night).
 
 ### Tested
 - Shared reference `tests/data/sky_reference.json` (PyEphem 4.2.1, cross-checked with

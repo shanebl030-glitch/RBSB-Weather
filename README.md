@@ -112,25 +112,25 @@ sample data (the build machine can't reach the weather services), but the
 sky, Sun, Moon and day/night are the real ones for when they were taken, and
 the Wind tab shows a real NOAA GFS forecast saved for the tests.
 
-![Auckland on a partly cloudy morning](docs/media/screenshots/01-forecast-auckland.png)
+![Auckland on a partly cloudy evening](docs/media/screenshots/01-forecast-auckland.png)
 
-*The main window: Auckland on a partly cloudy morning, with the current conditions, the mini forecast in the sky, the 24-hour chart and the 7-day forecast.*
+*The main window: Auckland on a partly cloudy evening around sunset, with the current conditions, the mini forecast in the sky, the 24-hour chart and the 7-day forecast.*
 
-![London at night](docs/media/screenshots/02-night-london.png)
+![London before sunrise](docs/media/screenshots/02-night-london.png)
 
-*London in the evening: a night sky with stars and the Moon in its real phase and position.*
+*London just before sunrise: the dawn sky, with the Moon in its real phase and position.*
 
-![Tokyo in the rain before dawn](docs/media/screenshots/03-rain-tokyo.png)
+![Tokyo in the rain](docs/media/screenshots/03-rain-tokyo.png)
 
-*Tokyo before dawn, in the rain.*
+*Tokyo late in the afternoon, in the rain.*
 
 ![New York in the snow](docs/media/screenshots/04-snow-new-york.png)
 
-*New York in the afternoon, in the snow.*
+*New York in the middle of the night, in the snow.*
 
 ![Forecast playback](docs/media/screenshots/05-playback.png)
 
-*Forecast playback: the slider shows the sky and weather five hours ahead (afternoon showers).*
+*Forecast playback: the slider shows the sky and weather five hours ahead (an overcast night in Auckland).*
 
 ![The Moon tab](docs/media/screenshots/06-moon.png)
 
