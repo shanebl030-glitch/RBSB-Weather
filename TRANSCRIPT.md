@@ -1694,6 +1694,11 @@ branches, and no merge, release or production key without his approval.
 East Tāmaki at 07:41 on 30 Nov (Shane's screenshot): before, the Sun lower-left; after,
 the Sun low on the right (ESE) and the Moon just left of centre (NNW), lit upper right.
 
+**Recordings:** `tools/astro/sky_timelapse.py` draws a day of the sky (360 frames, partly cloudy, westerly wind) with either version. Before/after videos made for:
+- Auckland, 2 Dec: the Sun rises on the right, now in the correct direction;
+- London, 21 Dec: the low winter Sun, clouds drifting left;
+- Tromsø, 21 Jun: the midnight Sun; 2.5.1 drew a night sky at 14:00.
+
 Not merged or released; waiting for Shane's review.
 
 Created By Shane BlackbuRn

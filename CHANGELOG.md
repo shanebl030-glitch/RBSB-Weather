@@ -60,6 +60,7 @@ desktop. The same method and the same reference tests are used in all three.
   `test_forecast_strip.py`, `test_wind_clouds.py` and `test_moon.py` updated for the new
   placement.
 - Before/after pictures of 50 fixed moments: `tools/astro/sky_moment_pictures.py`.
+- Before/after time-lapse videos (a whole day in 12 s): `tools/astro/sky_timelapse.py`, made for Auckland on 2 Dec, London on 21 Dec and Tromsø on 21 Jun (the midnight Sun, which 2.5.1 showed as night).
 
 Created By Shane BlackbuRn
 
