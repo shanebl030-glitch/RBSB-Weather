@@ -1,4 +1,4 @@
-# RBSB-Weather 2.5.1
+# RBSB-Weather 2.5.2
 
 <img src="packaging/icons/rbsb-weather-256.png" alt="RBSB-Weather icon" width="128">
 
@@ -44,11 +44,13 @@ RBSB-Weather is free and stays free. The same link is in the app under
 * Search for any city or town worldwide; save up to 50 locations and reorder them.
 * Current conditions: temperature, feels-like, humidity, wind and direction,
   gusts, pressure, cloud cover, precipitation, UV index, and sunrise/sunset.
-* An animated, realistic sky: the sky colour follows the local time of day,
-  the sun and moon rise at the bottom left, arc across the sky and set at
-  the bottom right at their real times, the moon shows its real phase (and is
-  visible by day whenever it's really up), clouds drift
-  with the wind, and there's rain, snow, fog and lightning.
+* An animated, realistic sky: the sky colour follows the Sun, the sun and
+  moon are where they really are in that place's sky (looking towards the
+  equator, the whole horizon across the card: they rise on the right in the
+  Southern Hemisphere and on the left in the Northern), the moon shows its
+  real phase lit on its real side (and is visible by day whenever it's really
+  up), clouds drift with the wind, and there's rain, snow, fog and lightning.
+  How it's drawn: [docs/SKY_PROJECTION.md](docs/SKY_PROJECTION.md).
 * A mini forecast of 1–7 days, with animated icons, high/low and rain chance,
   in the bottom-right of the animated sky. It adapts to the space and stays
   put, with the setting sun or moon passing behind it.
@@ -110,25 +112,25 @@ sample data (the build machine can't reach the weather services), but the
 sky, Sun, Moon and day/night are the real ones for when they were taken, and
 the Wind tab shows a real NOAA GFS forecast saved for the tests.
 
-![Auckland on a partly cloudy morning](docs/media/screenshots/01-forecast-auckland.png)
+![Auckland on a partly cloudy evening](docs/media/screenshots/01-forecast-auckland.png)
 
-*The main window: Auckland on a partly cloudy morning, with the current conditions, the mini forecast in the sky, the 24-hour chart and the 7-day forecast.*
+*The main window: Auckland on a partly cloudy evening around sunset, with the current conditions, the mini forecast in the sky, the 24-hour chart and the 7-day forecast.*
 
-![London at night](docs/media/screenshots/02-night-london.png)
+![London before sunrise](docs/media/screenshots/02-night-london.png)
 
-*London in the evening: a night sky with stars and the Moon in its real phase and position.*
+*London just before sunrise: the dawn sky, with the Moon in its real phase and position.*
 
-![Tokyo in the rain before dawn](docs/media/screenshots/03-rain-tokyo.png)
+![Tokyo in the rain](docs/media/screenshots/03-rain-tokyo.png)
 
-*Tokyo before dawn, in the rain.*
+*Tokyo late in the afternoon, in the rain.*
 
 ![New York in the snow](docs/media/screenshots/04-snow-new-york.png)
 
-*New York in the afternoon, in the snow.*
+*New York in the middle of the night, in the snow.*
 
 ![Forecast playback](docs/media/screenshots/05-playback.png)
 
-*Forecast playback: the slider shows the sky and weather five hours ahead (afternoon showers).*
+*Forecast playback: the slider shows the sky and weather five hours ahead (an overcast night in Auckland).*
 
 ![The Moon tab](docs/media/screenshots/06-moon.png)
 
@@ -192,7 +194,7 @@ the Wind tab shows a real NOAA GFS forecast saved for the tests.
 *The same on Earth Flat, with the card for a large undersea quake.*
 
 ```bash
-sudo apt install ./rbsb-weather_2.5.1_all.deb
+sudo apt install ./rbsb-weather_2.5.2_all.deb
 ```
 
 `apt` pulls in `python3-pyqt6` automatically. Launch **RBSB-Weather** from the

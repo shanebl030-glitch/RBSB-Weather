@@ -4,15 +4,15 @@ Created By Shane BlackbuRn
 
 | Item | Result |
 |---|---|
-| Version | 2.5.1 (Shane's new app icon) |
-| Date | 2026-11-22 |
+| Version | 2.5.2 in development (the Sun and Moon where they really are); branch `claude/astro-sky-2.5.2`, not released |
+| Date | 2026-12-02 |
 | Environment | Ubuntu 24.04.5 (Linux Mint 22 base), Python 3.12, PyQt6 6.6.1 / Qt 6.4.2, headless (offscreen), 2 CPUs, `python3-keyring` installed (no D-Bus, so keys use the private file) |
-| Suites | as 1.18.0, plus **`test_migrate`** (new in 2.0.0) **`test_updates`** (new in 2.1.0) **`test_support`** (new in 2.1.1) **`test_widget_source`** (new in 2.1.2), **`test_grib2`** and **`test_wind`** (new in 2.2.0), **`test_restart`** (new in 2.3.1), **`test_screenshots`** (README pictures), **`test_alerts`** and **`test_alerts_gui`** (new in 2.4.0), **`test_quakes`** and **`test_quakes_gui`** (new in 2.5.0); 2.5.1 adds icon checks to `test_support` and `test_packaging` |
-| Tests run | 680 |
-| Passed | 678 |
+| Suites | as 1.18.0, plus **`test_migrate`** (new in 2.0.0) **`test_updates`** (new in 2.1.0) **`test_support`** (new in 2.1.1) **`test_widget_source`** (new in 2.1.2), **`test_grib2`** and **`test_wind`** (new in 2.2.0), **`test_restart`** (new in 2.3.1), **`test_screenshots`** (README pictures), **`test_alerts`** and **`test_alerts_gui`** (new in 2.4.0), **`test_quakes`** and **`test_quakes_gui`** (new in 2.5.0); 2.5.1 adds icon checks to `test_support` and `test_packaging`; **`test_sky_projection`** (new in 2.5.2) |
+| Tests run | 699 |
+| Passed | 697 |
 | Failed / errors | 0 / 0 |
 | Skipped | 2: `test_readonly_dir_raises_oserror` (root ignores directory permissions; it passed as the `nobody` user in 1.11), and the NASA-converter test (needs build-time numpy + tifffile). Neither is an app fault. On a machine without the ecCodes Python package (normal on Mint), `test_grib2`'s ecCodes cross-check also skips |
-| Run time | about 547 s (2 CPUs), including the 60 s soak |
+| Run time | about 640 s (2 CPUs), including the 60 s soak |
 | Command | `PYTHON=/usr/bin/python3.12 ./run_tests.sh` (full log in `test-results.log`) |
 
 **Mocks and simulations.** Every provider test runs against a local fake
@@ -20,6 +20,45 @@ server sending replies in each service's documented format. That proves
 WeatherDesk handles those formats, failures and recoveries. It does **not**
 prove the live services still send them. None of the weather services could
 be reached from the build machine (all blocked, HTTP 403 from its proxy).
+
+## 2.5.2: the Sun and Moon where they really are
+
+Run twice on 2 Dec 2026: with Python 3.12 + PyQt 6.6.1 / Qt 6.4.2 (as Linux Mint 22):
+699 run, 697 passed, 2 skipped, 0 failed; and with Python 3.13 + PyQt 6.12: 699 run,
+0 failed (5 skipped: those two plus the keyring and ecCodes checks, not installed there).
+
+**Reference.** `tests/data/sky_reference.json`, made by `tools/astro/make_sky_reference.py`
+with PyEphem 4.2.1 and cross-checked with Astropy 8.0.3 (worst disagreement: Sun 0.0004°,
+Moon 0.0025°). 2520 moments: 7 places (Auckland, East Tāmaki, Sydney, London, New York,
+Singapore, Tromsø) × 5 dates in 2026 (both equinoxes, both solstices and 30 Nov)
+× every 20 minutes. The same file (SHA-256 `1abc7060…8041`, checked by a test) is used
+by Android 0.7.3 and the Galaxy Watch.
+
+| Check | Result |
+|---|---|
+| Sun altitude / azimuth | worst 0.0100° / 0.0081° |
+| Moon altitude / azimuth (seen from the ground) | worst 0.0027° / 0.0025° |
+| Illumination | worst 0.0001 |
+| Bright limb / parallactic angle | worst 0.0104° / 0.0149° |
+| Placements on the card, widget and watch shapes | 2553, worst 0.00005 px |
+| Moon turns | 1137, worst 0.00005° |
+| The Moon's lit side, measured from the pixels of the real NASA-textured Moon the scene draws | 56 moments (33 with the Sun down; 24 south, 32 north), worst 4.0° (limit 8°) |
+| Direction of travel | Sun moves right to left in Auckland and Sydney, left to right in London and New York, at both solstices and the equinox |
+| Seasons | Auckland sunrise azimuth 120.8° (Dec) and 61.1° (Jun); London midday height 62° (Jun) and 15° (Dec) |
+| Polar | Tromsø: midnight Sun up all day, lowest due north behind the viewer; polar night never up, dim twilight at noon |
+| Wrap behind the viewer | Tromsø midnight Sun crossing the seam: no jump between minutes; no copy at the far edge while the disc is clear of it |
+| Zenith | Singapore equinox noon: largest step 0.40 px per second |
+| Playback | the scene's Sun and Moon are those of the moment shown (0, 3, 9, 20 h ahead) |
+| Wind on screen | a westerly moves clouds and rain right in Auckland, left in London |
+| Shane's screenshot moment (East Tāmaki, 30 Nov 07:41) | Sun low on the right, Moon just left of centre, lit side upper right |
+| Cost | drawing a 900 × 420 clear sky: 3.51 ms per frame (2.5.1: 3.58 ms); the Sun and Moon are worked out once a second (0.1 ms) |
+
+**Before/after pictures:** the 50 fixed moments in `tests/data/sky_moments.json`, drawn by
+2.5.1 and by this branch with `tools/astro/sky_moment_pictures.py` (shared with Shane for
+review).
+
+**Not tested here:** on Shane's own screen; and against the real sky (a check for Shane:
+the Sun and Moon on the card should match where they are outside, looking north).
 
 ## 2.5.0: earthquakes
 

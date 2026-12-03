@@ -1,7 +1,8 @@
 """Forecast playback (1.18.0): the next 24 hours in the animated sky.
 
-The sky for a moment ahead comes from the hourly forecast (weather), that day's sunrise
-and sunset (Sun), and the Moon at that moment; the wind stays as now. A change of weather
+The sky for a moment ahead comes from the hourly forecast (weather) and the real Sun
+and Moon at that moment (2.5.2; before, that day's sunrise and sunset); the wind stays
+as now. A change of weather
 type cross-fades the clouds. The bar plays an hour a second, scrubs in 15-minute steps and
 returns to now; the main window shows that hour in the sky and the card while the rest of
 the window, the tray and the desktop widget stay live.
@@ -14,6 +15,7 @@ from __future__ import annotations
 import datetime as dt
 import time
 import unittest
+from zoneinfo import ZoneInfo
 
 import numpy as np
 
@@ -84,26 +86,33 @@ class TestSkyAtAMomentAhead(unittest.TestCase):
         self.assertEqual(a.kind, sc.classify(self.fc.current.weather_code)[0])
         self.assertEqual(a.cloud_cover, self.fc.current.cloud_cover)
 
+    # the fixture's local time, 2026-11-15 10:15 in Auckland, as a real instant (2.5.2: the
+    # Sun and daylight come from the real sky at the moment shown)
+    LOCAL_NOW = dt.datetime(2026, 11, 15, 10, 15, tzinfo=ZoneInfo("Pacific/Auckland")).timestamp()
+
     def test_day_night_and_sun_follow_the_time_ahead(self):
+        fc = forecast()
+        fc.fetched_at = self.LOCAL_NOW
         rows = []
+        # Auckland, 15-16 Nov 2026: sunset about 20:08, sunrise about 05:59 NZDT
         for hours, want in ((0, "day"), (9, "day"), (10, "dusk"), (13, "night"), (19.75, "dawn"), (23, "day")):
-            c = sc.conditions_from_forecast(self.fc, now=self.now, offset_s=hours * 3600)
+            c = sc.conditions_from_forecast(fc, now=self.LOCAL_NOW, offset_s=hours * 3600)
             got = "day" if c.daylight >= 1 else "night" if c.daylight <= 0 else (
                 "dusk" if hours < 16 else "dawn")
             self.assertEqual(got, want, hours)
             rows.append(f"+{hours:g} h {got}")
         REPORT.append("sky ahead from 10:15: " + ", ".join(rows))
 
-    def test_tomorrows_hours_use_tomorrows_sunrise_and_sunset(self):
-        # day 0: sunrise 06:00, sunset 20:10; day 1: 06:01 / 20:11 (fake data)
-        off = 20 * 3600                                          # Mon 06:15
-        at = self.now + off
-        c = sc.conditions_from_forecast(self.fc, now=self.now, offset_s=off)
-        self.assertAlmostEqual(at - c.sun_rise_ts, 14 * 60, delta=61)    # 06:01, not 06:00
-        self.assertAlmostEqual(c.sun_set_ts - at, (20 * 60 + 11 - (6 * 60 + 15)) * 60, delta=61)
-        today = sc.conditions_from_forecast(self.fc, now=self.now, offset_s=3600)
-        self.assertAlmostEqual(today.sun_set_ts - (self.now + 3600),
-                               (20 * 60 + 10 - (11 * 60 + 15)) * 60, delta=61)
+    def test_the_sun_and_moon_are_those_of_that_instant(self):
+        # (before 2.5.2: tomorrow's hours used tomorrow's sunrise and sunset)
+        from rbsb_weather.sky_positions import sky_at
+        for hours in (1, 9.5, 20, 23.75):
+            off = hours * 3600
+            c = sc.conditions_from_forecast(self.fc, now=self.LOCAL_NOW, offset_s=off)
+            want = sky_at(dt.datetime.fromtimestamp(self.LOCAL_NOW + off, dt.timezone.utc), LOC.latitude, LOC.longitude)
+            self.assertEqual((c.sun_azimuth, c.sun_altitude, c.moon_azimuth, c.moon_altitude),
+                             (want.sun.azimuth, want.sun.altitude, want.moon.azimuth, want.moon.altitude), hours)
+            self.assertEqual((c.latitude, c.longitude), (LOC.latitude, LOC.longitude))
 
     def test_moon_is_where_it_will_be(self):
         """Regression: before 1.18 the Moon was always calculated for the real now."""
@@ -111,8 +120,8 @@ class TestSkyAtAMomentAhead(unittest.TestCase):
             off = hours * 3600
             ahead = sc.conditions_from_forecast(self.fc, now=self.now, offset_s=off)
             at = sc.conditions_from_forecast(self.fc, now=self.now + off)    # the same moment
-            for f in ("moon_age", "moon_phase_angle", "moon_limb", "moon_rotation", "moon_up",
-                      "moon_altitude", "moon_rise_ts", "moon_set_ts"):
+            for f in ("moon_age", "moon_phase_angle", "moon_limb", "moon_rotation", "moon_azimuth",
+                      "moon_altitude", "sun_azimuth", "sun_altitude", "daylight", "twilight"):
                 self.assertEqual(getattr(ahead, f), getattr(at, f), (hours, f))
         # and a moment in the past is not the real now any more
         then = time.mktime((2026, 6, 1, 12, 0, 0, 0, 0, -1))
