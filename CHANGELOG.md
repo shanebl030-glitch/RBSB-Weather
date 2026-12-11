@@ -4,7 +4,7 @@ Created By Shane BlackbuRn
 
 Entries before 2.0.0 use the app's old name, WeatherDesk, as they were written.
 
-## 2.5.3 – in development (branch `claude/widget-background-2.5.3`, not released)
+## 2.5.3 – 2026-12-12 (released as v2.5.3)
 
 The desktop widget stays in the background. Shane reported (11 Dec 2026) that the
 widget came in front of all his open applications whenever the weather refreshed.
