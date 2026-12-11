@@ -7,20 +7,36 @@ double-click to open the main window. Its position is remembered; if the
 saved spot is no longer on any screen (e.g. a monitor was unplugged), it
 moves back onto the primary screen.
 
+Background behaviour (2.5.3): on X11 (e.g. Linux Mint Cinnamon) the widget is an
+ordinary frameless window kept below other windows, marked to skip the taskbar,
+workspace switcher and Alt-Tab (see x11_window_state.py for why it is no longer a Qt
+Tool window). Weather updates only change its labels and scene: it never raises,
+activates or re-shows itself, so a covered widget stays covered. Elsewhere (e.g.
+Wayland) it keeps the Tool type used up to 2.5.2.
+
 Created By Shane BlackbuRn
 """
 
 from __future__ import annotations
 
+import logging
 from typing import Optional
 
-from PyQt6.QtCore import QPoint, Qt, pyqtSignal
+from PyQt6.QtCore import QPoint, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QActionGroup, QFont, QGuiApplication
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QMenu, QVBoxLayout, QWidget
 
 from . import APP_NAME, AUTHOR_CREDIT
+from . import x11_window_state
 from .scene import WeatherScene
 from .storage import WIDGET_SIZES
+
+
+log = logging.getLogger(__name__)
+
+# After each show, check the window manager has applied skip-taskbar/pager (it does so
+# asynchronously); stop as soon as it has. Milliseconds after the show.
+SKIP_CHECKS_MS = (0, 150, 600, 2000)
 
 
 class DesktopWidget(QWidget):
@@ -41,6 +57,12 @@ class DesktopWidget(QWidget):
         self._drag_from: Optional[QPoint] = None
         self._drag_moved = False
         self.setWindowTitle(f"{APP_NAME} widget")
+        # 2.5.3: an ordinary window on X11 (not tied to the app's other windows)
+        self.ordinary_window = x11_window_state.available()
+        self._skip_step = 0
+        self._skip_timer = QTimer(self)         # owned by the widget: never outlives it
+        self._skip_timer.setSingleShot(True)
+        self._skip_timer.timeout.connect(self._check_skip_states)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self._apply_flags()
@@ -139,7 +161,8 @@ class DesktopWidget(QWidget):
 
     # --------------------------------------------------------------- layout
     def _apply_flags(self) -> None:
-        flags = Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
+        base = Qt.WindowType.Window if self.ordinary_window else Qt.WindowType.Tool
+        flags = base | Qt.WindowType.FramelessWindowHint
         flags |= (Qt.WindowType.WindowStaysOnTopHint if self.on_top
                   else Qt.WindowType.WindowStaysOnBottomHint)
         self.setWindowFlags(flags)
@@ -157,6 +180,41 @@ class DesktopWidget(QWidget):
                             if lbl in (self.updated, self.source, self.alert) else pts * base)
             f.setBold(bold)
             lbl.setFont(f)
+
+    # ---------------------------------------------------- window manager (2.5.3)
+    def native_id(self) -> int:
+        """The X11 window id now. Not QWidget.winId(): after a window-flag change (Keep on
+        top) Qt replaces the native window but winId() can still return the old one."""
+        h = self.windowHandle()
+        return int(h.winId()) if h is not None else int(self.winId())
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        if not self.ordinary_window:
+            return
+        wid = self.native_id()
+        # before Qt maps the window: the window manager sees the states from the start
+        x11_window_state.set_states_before_map(wid, x11_window_state.SKIP_STATES)
+        self._skip_step = 0                     # (re)start the checks for this show
+        self._skip_timer.start(SKIP_CHECKS_MS[0])
+
+    def _check_skip_states(self) -> None:
+        if not self.isVisible():
+            return
+        if x11_window_state.ensure_skip_states(self.native_id()):
+            return                              # applied: nothing more to do
+        self._skip_step += 1
+        if self._skip_step < len(SKIP_CHECKS_MS):
+            self._skip_timer.start(SKIP_CHECKS_MS[self._skip_step] - SKIP_CHECKS_MS[self._skip_step - 1])
+        else:
+            log.warning("desktop widget: the window manager hasn't applied skip-taskbar/pager "
+                        "(it may show in the window list)")
+
+    def skip_states(self) -> Optional[set]:
+        """The widget's window-manager states (X11 only), for tests and diagnostics."""
+        if not self.ordinary_window or not self.isVisible():
+            return None
+        return x11_window_state.get_states(self.native_id())
 
     def set_size_name(self, name: str) -> None:
         if name in WIDGET_SIZES and name != self.size_name:

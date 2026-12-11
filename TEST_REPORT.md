@@ -4,22 +4,66 @@ Created By Shane BlackbuRn
 
 | Item | Result |
 |---|---|
-| Version | 2.5.2 in development (the Sun and Moon where they really are); branch `claude/astro-sky-2.5.2`, not released |
-| Date | 2026-12-02 |
-| Environment | Ubuntu 24.04.5 (Linux Mint 22 base), Python 3.12, PyQt6 6.6.1 / Qt 6.4.2, headless (offscreen), 2 CPUs, `python3-keyring` installed (no D-Bus, so keys use the private file) |
-| Suites | as 1.18.0, plus **`test_migrate`** (new in 2.0.0) **`test_updates`** (new in 2.1.0) **`test_support`** (new in 2.1.1) **`test_widget_source`** (new in 2.1.2), **`test_grib2`** and **`test_wind`** (new in 2.2.0), **`test_restart`** (new in 2.3.1), **`test_screenshots`** (README pictures), **`test_alerts`** and **`test_alerts_gui`** (new in 2.4.0), **`test_quakes`** and **`test_quakes_gui`** (new in 2.5.0); 2.5.1 adds icon checks to `test_support` and `test_packaging`; **`test_sky_projection`** (new in 2.5.2) |
-| Tests run | 699 |
-| Passed | 697 |
+| Version | 2.5.3 in development (the desktop widget stays in the background); branch `claude/widget-background-2.5.3`, not released |
+| Date | 2026-12-11 |
+| Environment | Ubuntu 24.04 packages as Linux Mint 22: Python 3.12, PyQt6 6.6.1 / Qt 6.4.2, python3-numpy 1.26.4, python3-keyring; offscreen, plus a real X11 display (Xvfb) running Cinnamon 6.0.4 / Muffin 6.0.1 for the X11 tests; 2 CPUs |
+| Suites | as 2.5.2, plus **`test_widget_background`** (new in 2.5.3) |
+| Tests run | 707 |
+| Passed | 703 |
 | Failed / errors | 0 / 0 |
-| Skipped | 2: `test_readonly_dir_raises_oserror` (root ignores directory permissions; it passed as the `nobody` user in 1.11), and the NASA-converter test (needs build-time numpy + tifffile). Neither is an app fault. On a machine without the ecCodes Python package (normal on Mint), `test_grib2`'s ecCodes cross-check also skips |
-| Run time | about 640 s (2 CPUs), including the 60 s soak |
-| Command | `PYTHON=/usr/bin/python3.12 ./run_tests.sh` (full log in `test-results.log`) |
+| Skipped | 4, none an app fault: `test_readonly_dir_raises_oserror` (root ignores directory permissions), the NASA-converter test (build-time numpy + tifffile), the ecCodes cross-check (not installed, normal on Mint), and the WeatherDesk 1.18.0 history check (that tag isn't in this checkout) |
+| Run time | about 660 s (2 CPUs), including the 60 s soak |
+| Command | `RBSB_TEST_X11_DISPLAY=:77 PYTHON=/usr/bin/python3.12 ./run_tests.sh` (full log in `test-results.log`) |
 
 **Mocks and simulations.** Every provider test runs against a local fake
 server sending replies in each service's documented format. That proves
 WeatherDesk handles those formats, failures and recoveries. It does **not**
 prove the live services still send them. None of the weather services could
 be reached from the build machine (all blocked, HTTP 403 from its proxy).
+
+## 2.5.3: the desktop widget stays in the background
+
+**Baseline suite** (11 Dec 2026): 707 run, 703 passed, 4 skipped, 0 failed, including
+`test_widget_background`. Its 3 X11 tests ran against Cinnamon 6.0.4 on display :77.
+
+**Cinnamon stacking test** `tools/widget_background/bg_test.sh`: the real app with the
+local weather server, the widget covered by another application (xterm), 18 checks.
+Each check also requires the widget to stay off the taskbar and pager (SKIP_TASKBAR
+and SKIP_PAGER).
+
+| Check | 2.5.2 | 2.5.3 |
+|---|---|---|
+| start, 3 automatic refreshes, 2 manual refreshes | pass | pass |
+| another RBSB-Weather window appears without focus (during, after, with a refresh) | **fail: widget above the covering app** | pass |
+| main window opened from the tray | **fail: widget above the covering app** | pass |
+| back to the other app, refresh with main window behind, main window to tray | pass | pass |
+| widget turned off and on (no focus taken) | pass | pass |
+| Keep on top on (above other apps), refresh (focus kept), off (back below), refresh | pass | pass |
+| covering app minimised (widget visible), restored (covered), closed (visible) | pass | pass |
+| **Total** | **14 / 18** | **18 / 18** |
+
+In every run the focused app stayed in front through all refreshes. Each run made 14
+refreshes: 8 automatic (every 8 s) and 6 manual.
+
+**Look.** `QWidget.grab()` of the widget with the same weather, on X11: identical
+pixels in 2.5.2 and 2.5.3 (SHA-256 of the image data `944053ea01d9b4de…`, the same on
+repeat runs).
+
+**Mouse, on Cinnamon** (xdotool):
+- drag +100,+50 moves the widget and saves the position;
+- right-click opens the menu;
+- double-click opens the main window;
+- the same results with 2.5.2.
+
+Eight of nine drag runs on 2.5.3 passed. The first one didn't move the widget, and that
+couldn't be reproduced in 8 more runs, including with the pointer resting on the
+widget at start. The cause is not known (possibly something left over from the
+previous test). Shane should check dragging on his PC.
+
+**Not tested here:** Shane's Mint 22.3 with Cinnamon 6.6.9 (same Muffin stacking code),
+real network providers (OpenWeatherMap), multiple monitors, and the panel's window
+list visually. Cinnamon's window-list applets, Alt-Tab and attention handler check
+skip-taskbar in their source code.
 
 ## 2.5.2: the Sun and Moon where they really are
 

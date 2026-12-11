@@ -1,4 +1,4 @@
-# RBSB-Weather 2.5.2
+# RBSB-Weather 2.5.3
 
 <img src="packaging/icons/rbsb-weather-256.png" alt="RBSB-Weather icon" width="128">
 
@@ -194,7 +194,7 @@ the Wind tab shows a real NOAA GFS forecast saved for the tests.
 *The same on Earth Flat, with the card for a large undersea quake.*
 
 ```bash
-sudo apt install ./rbsb-weather_2.5.2_all.deb
+sudo apt install ./rbsb-weather_2.5.3_all.deb
 ```
 
 `apt` pulls in `python3-pyqt6` automatically. Launch **RBSB-Weather** from the

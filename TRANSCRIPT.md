@@ -1713,3 +1713,72 @@ Tokyo late afternoon in the rain, New York at night in the snow, playback five h
 ahead. Tests rerun afterwards. Not merged or released.
 
 Created By Shane BlackbuRn
+
+## Session – 2026-12-11 – 2.5.3 in development (the desktop widget stays in the background)
+
+**Request (19:27).** Shane reported that the desktop widget came in front of all his
+open applications whenever the weather refreshed. Requirements:
+- automatic and manual updates must not bring it above other applications or take
+  focus, and its stacking position must stay as it was;
+- a covered widget stays covered while its weather and animations keep updating, and
+  shows once the windows over it are minimised or closed;
+- Always on Top is respected;
+- fix the underlying cause, not a workaround;
+- no change to appearance, layout, animations, functionality, weather accuracy or
+  refresh frequency;
+- proposal for approval first, then thorough testing on Mint Cinnamon;
+- desktop only (Android and Watch unchanged).
+
+**Investigation (proposal sent 19:52, no code changed).**
+- The code never raises or activates the widget.
+- On Mint 22's Cinnamon 6.0.4 / Qt 6.4.2, refreshes alone didn't move it in four
+  setups. Opening the main window did lift it above everything: the Qt Tool window is
+  tied to the app's window group, and the window manager keeps it with that group.
+- A prototype ordinary window (EWMH skip-taskbar/pager) stayed at the bottom.
+- Sent a read-only diagnostic, `rbsb-widget-stacking-check.sh`.
+
+**Shane's diagnostic (20:23).** On Mint 22.3 / Cinnamon 6.6.9 / X11 / 2.5.2 with
+Always on Top off, the widget jumped above all apps at 20:19:48. That was the same
+second the OpenWeatherMap forecast arrived (log 20:19:48,162), with the front
+application unchanged, the state still SKIP_PAGER, SKIP_TASKBAR, BELOW, and the
+transient/group leader 0x4e00008. It went back at 20:20:00. Only the zip's `.sha256`
+arrived, not the zip itself, so which RBSB-Weather window appears at refresh on his
+machine is still to be seen.
+
+**Analysis (revision 2 of the proposal, 20:40).** Muffin 6.6.3's source: a utility
+window tied to its group with no specific parent is promoted to the highest layer of
+any window in its group ("promotion due to group membership"), and BELOW can't keep it
+in the bottom layer. The stacking code is identical in 6.0.1 and 6.6.3. Reproduced with
+a second app window shown without focus: Tool widget jumped above the covering app;
+ordinary window stayed at the bottom.
+
+**Approval (20:40).** Shane: "I just want a update that the desktop widget when it
+refresher it doesn't show on top of all open apps. It just refreshers in the
+background. I want a work update .deb". Taken as approval of the proposed fix, built
+on its own branch `claude/widget-background-2.5.3` from main (v2.5.2), not merged or
+released.
+
+**Built.**
+- `x11_window_state.py`: EWMH helper, libX11 via ctypes. Errors on its own connection
+  are counted, not fatal. It never raises.
+- `desktop_widget.py`: an ordinary frameless window on X11. Skip states are written
+  before mapping and checked after each show; the X11 id comes from the window handle.
+  Tool type elsewhere, and with `RBSB_WEATHER_WIDGET_TOOL=1`.
+- Found during testing: after Keep on top is toggled, `QWidget.winId()` still returned
+  the destroyed window (Qt replaces the native window on a flag change), so the skip
+  states were lost and the widget would have shown in the window list. Fixed by
+  reading the id from `windowHandle()`. A test covers it.
+
+**Tested.** Details are in the CHANGELOG and TEST_REPORT:
+- `tests/test_widget_background.py`, offscreen and on X11 with Cinnamon;
+- `tools/widget_background/bg_test.sh`: 2.5.2 failed 4 of 18 (the reported fault),
+  2.5.3 passed 18 of 18;
+- the widget's rendering is pixel-identical between 2.5.2 and 2.5.3;
+- the full baseline suite;
+- the .deb built, installed and launched.
+
+Not yet tested on Shane's own PC (Mint 22.3 / Cinnamon 6.6.9). Not merged or released.
+Also corrected the CHANGELOG heading for 2.5.2, which still said "in development"
+although v2.5.2 was released.
+
+Created By Shane BlackbuRn

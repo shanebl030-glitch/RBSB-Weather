@@ -427,6 +427,28 @@ details.
 By default it sits underneath your windows like a desktop gadget. The
 widget keeps working while the main window is closed to the tray.
 
+**It stays in the background (2.5.3).** Weather updates, whether automatic or
+from Refresh, happen quietly behind your other windows:
+
+* The widget never comes in front of the app you're using, and never takes
+  the keyboard focus from it.
+* If another window covers the widget, it stays covered while its weather and
+  animations keep updating. Minimise or close that window and the widget is
+  there, up to date.
+* It also stays in the background when you open RBSB-Weather's own window or
+  one of its dialogs.
+* It doesn't appear in the taskbar's window list, the workspace switcher or
+  Alt-Tab.
+* **Keep on top of windows** still works as before: tick it and the widget
+  stays above everything.
+
+This applies to X11 desktops such as Linux Mint Cinnamon. On other sessions
+(for example Wayland), the widget works as it did in 2.5.2.
+
+If the widget ever shows in the window list or Alt-Tab, please let Shane know.
+To go back to the 2.5.2 behaviour temporarily, quit RBSB-Weather and start it
+from a terminal with `RBSB_WEATHER_WIDGET_TOOL=1 rbsb-weather`.
+
 ## Saved locations
 
 * Click a location to switch to it. Data newer than 10 minutes is shown

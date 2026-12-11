@@ -4,7 +4,81 @@ Created By Shane BlackbuRn
 
 Entries before 2.0.0 use the app's old name, WeatherDesk, as they were written.
 
-## 2.5.2 – in development (branch `claude/astro-sky-2.5.2`, not released)
+## 2.5.3 – in development (branch `claude/widget-background-2.5.3`, not released)
+
+The desktop widget stays in the background. Shane reported (11 Dec 2026) that the
+widget came in front of all his open applications whenever the weather refreshed.
+His own diagnostic on Linux Mint 22.3 / Cinnamon 6.6.9 recorded it at 20:19:48: in the
+same second as an OpenWeatherMap forecast arrived, with the front application
+unchanged and the widget still marked "keep below".
+
+### Fixed
+- **Weather updates no longer bring the widget in front of other applications** and
+  never take focus. A covered widget stays covered, its weather and animations keep
+  updating, and it shows once the windows over it are minimised or closed.
+- **Cause.** Up to 2.5.2 the widget was a Qt "Tool" window. On X11 Qt ties a Tool
+  window to the app's other windows (WM_TRANSIENT_FOR = the app's group leader, type
+  UTILITY). Cinnamon's window manager (Muffin, `src/x11/window-x11.c` and
+  `src/core/stack.c`, unchanged from 6.0 to 6.6) lifts such a window to the highest
+  layer of any window in its group and keeps it above them. So whenever another
+  RBSB-Weather window appeared, even briefly and without focus, or the main window was
+  opened, the widget left the bottom layer and was drawn above every other
+  application.
+- **Change.** On X11 the widget is now an ordinary frameless window, with no link to
+  the app's other windows, kept below with the same "stay on bottom" hint as before
+  (`desktop_widget.py`).
+  - It's kept off the taskbar, workspace switcher and Alt-Tab with the standard EWMH
+    states SKIP_TASKBAR and SKIP_PAGER (new `x11_window_state.py`, libX11 through
+    ctypes). They're written before the window is shown, so it never flashes in the
+    window list, then checked after each show (0, 0.15, 0.6, 2 s) and re-requested
+    if missing.
+  - Keep on top of windows works as before (ABOVE).
+  - The current X11 window is read from the window handle. After a Keep-on-top change
+    Qt replaces the native window, but `QWidget.winId()` can still return the old one;
+    without this the skip states were lost after toggling Keep on top (caught by the
+    new tests).
+- Elsewhere (e.g. a Wayland session), or if libX11 can't be used, the widget keeps the
+  2.5.2 Tool type, and the reason is logged once. `RBSB_WEATHER_WIDGET_TOOL=1` forces
+  the 2.5.2 behaviour for support.
+
+### Known limitations
+- When **Keep on top of windows** is ticked or unticked, Qt replaces the widget's
+  native window. The skip states can only be requested once the new window is
+  mapped, so the panel's window list may show the widget for a split second; Cinnamon
+  removes it as soon as the state arrives (its window-list applets follow skip-taskbar
+  changes). The widget also blinks once when Keep on top changes, as it did in 2.5.2.
+- Cinnamon may mark the widget "demands attention" when it first appears, because it
+  is shown without focus. That was the case in 2.5.2 too. Cinnamon ignores it for
+  windows that skip the taskbar: no notification, no flashing.
+- Tested on Cinnamon 6.0.4 (Mint 22). Not yet tested on Shane's Mint 22.3 with
+  Cinnamon 6.6.9, which has the same stacking code.
+
+### Unchanged
+The widget's appearance (pixel-identical grab in 2.5.2 and 2.5.3), layout, size,
+animations, position, lock, menu, double-click, all weather data and providers, the
+refresh timer and how often it runs. The main window, tray, alerts and quakes are
+unchanged too, as are the Android and Watch apps.
+
+### Tested
+- New `tests/test_widget_background.py` (in the baseline suite):
+  - the offscreen fallback;
+  - no code raises, activates or re-shows the widget outside turning it on and Keep
+    on top;
+  - on a real X11 display with Cinnamon (`RBSB_TEST_X11_DISPLAY`): an ordinary window
+    with SKIP_TASKBAR, SKIP_PAGER and BELOW, saved position kept, Keep on top gives
+    ABOVE with the skip states kept (cross-checked with xprop), back to BELOW, states
+    kept after hide and show, and the support switch.
+- `tools/widget_background/bg_test.sh` runs the real app on Cinnamon 6.0.4 (Mint 22's,
+  same stacking code as 6.6) with the widget covered by another app, through 18
+  checks: automatic and manual refreshes, an app window opening without focus during
+  a refresh, the main window opened and closed, the widget turned off and on, Keep on
+  top on and off with refreshes, and the covering app minimised, restored and closed.
+  - 2.5.2: 4 failures, the reported fault (the widget jumped above the covering app
+    when another RBSB-Weather window appeared, and stayed there).
+  - 2.5.3: 18 of 18 passed.
+- Version 2.5.3, user guide ("Desktop widget"), README.
+
+## 2.5.2 – 2026-12-04 (released as v2.5.2)
 
 The Sun and Moon where they really are. Shane found (30 Nov 2026, on his phone) that the
 Sun and Moon looked astronomically wrong in every RBSB-Weather: in New Zealand the Sun
