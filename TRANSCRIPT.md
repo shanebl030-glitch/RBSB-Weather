@@ -1782,3 +1782,15 @@ Also corrected the CHANGELOG heading for 2.5.2, which still said "in development
 although v2.5.2 was released.
 
 Created By Shane BlackbuRn
+
+## Session – 2026-12-12 – 2.5.3 released
+
+- 06:29: Shane asked to update GitHub. Pull request #18 opened from
+  `claude/widget-background-2.5.3`; Shane merged it into main (43e98ac).
+- 06:38: Shane published the GitHub release **v2.5.3** (tag on main 43e98ac, marked
+  latest) with `rbsb-weather_2.5.3_all.deb` attached. GitHub's SHA-256 for the asset
+  matches the tested build: `acbba42261ad6e2564771c265c31504a396e146a26c313833c9a95b97cbd8141`.
+- CHANGELOG heading changed from "in development" to "released as v2.5.3". This is a
+  documentation-only change; the .deb is not affected.
+
+Created By Shane BlackbuRn
