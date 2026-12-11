@@ -45,6 +45,12 @@ and SKIP_PAGER).
 In every run the focused app stayed in front through all refreshes. Each run made 14
 refreshes: 8 automatic (every 8 s) and 6 manual.
 
+**Installed package.** `dist/rbsb-weather_2.5.3_all.deb` (SHA-256 `acbba422…8141`):
+- installed with apt (version 2.5.3, files identical to the branch);
+- started with `--minimized` on Cinnamon: the widget is an ordinary window with no
+  WM_TRANSIENT_FOR, states SKIP_PAGER, SKIP_TASKBAR and BELOW, and no errors;
+- the same 18-check stacking test run against `/usr/lib/rbsb-weather`: 18 / 18.
+
 **Look.** `QWidget.grab()` of the widget with the same weather, on X11: identical
 pixels in 2.5.2 and 2.5.3 (SHA-256 of the image data `944053ea01d9b4de…`, the same on
 repeat runs).
